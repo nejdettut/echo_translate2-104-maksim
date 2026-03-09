@@ -30,21 +30,27 @@ target_lang_name = st.sidebar.selectbox("Hedef Dil:", list(LANGUAGES.keys()), in
 src_code = LANGUAGES[src_lang_name]
 target_code = LANGUAGES[target_lang_name]
 
-def translate_audio():
+# Ses Girişi (Browser tabanlı mikrofon)
+audio_value = st.audio_input("Konuşmanızı kaydedin")
+
+def process_audio(audio_data):
     r = sr.Recognizer()
-    with sr.Microphone() as source:
-        st.info(f"🎙️ {src_lang_name} dinleniyor...")
-        r.adjust_for_ambient_noise(source, duration=0.5)
-        audio = r.listen(source)
+    
+    # Geçici dosyaya kaydet
+    with open("temp_audio.wav", "wb") as f:
+        f.write(audio_data.read())
+    
+    with sr.AudioFile("temp_audio.wav") as source:
+        st.info("⌛ Metne dönüştürülüyor...")
+        audio = r.record(source)
     
     try:
         # 1. Sesi Metne Çevir (Speech to Text)
-        # Google STT için dil kodları tr-TR, en-US şeklindedir
         stt_code = f"{src_code}-{src_code.upper()}" if src_code != "en" else "en-US"
         text = r.recognize_google(audio, language=stt_code)
         st.success(f"**Söylenen:** {text}")
 
-        # 2. Tercüme Et (Deep Translator - Stabil Versiyon)
+        # 2. Tercüme Et (Deep Translator)
         translated_text = GoogleTranslator(source='auto', target=target_code).translate(text)
         st.info(f"**Çeviri ({target_lang_name}):** {translated_text}")
 
@@ -53,10 +59,14 @@ def translate_audio():
         tts.save("output.mp3")
 
         # 4. Oynat
-        st.audio("output.mp3", format="audio/mp3")
+        st.audio("output.mp3", format="audio/mp3", autoplay=True)
         
     except Exception as e:
         st.error(f"Hata oluştu: {e}")
+    finally:
+        # Temizlik
+        if os.path.exists("temp_audio.wav"):
+            os.remove("temp_audio.wav")
 
-if st.button("🎤 Çeviriye Başla", use_container_width=True):
-    translate_audio()
+if audio_value:
+    process_audio(audio_value)
